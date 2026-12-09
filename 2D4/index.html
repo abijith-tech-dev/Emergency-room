@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#070d17" />
+  <title>Triage Ward — Emergency Room (Simulation G0292)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <header class="hud-bar" aria-label="Emergency Room Telemetry HUD">
+      <div class="hud-brand">
+        <span class="core-badge">SIMULATION G0292</span>
+        <div class="brand-text">
+          <h1>TRIAGE WARD</h1>
+          <div class="brand-meta">
+            <span id="hud-level-badge" class="level-tag">LVL 1 · GUIDED WARD</span>
+            <span class="diff-tag">HARD</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric-card">
+          <span class="metric-label">SHIFT TIMER</span>
+          <span id="hud-timer" class="metric-value mono">02:00</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">SCORE</span>
+          <span id="hud-score" class="metric-value accent-cyan mono">0</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">SAVED</span>
+          <span id="hud-saved" class="metric-value accent-green mono">0 / 8</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">FATALITIES</span>
+          <span id="hud-fatalities" class="metric-value accent-red mono">0 / 2</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">ACCURACY</span>
+          <span id="hud-accuracy" class="metric-value accent-amber mono">100%</span>
+        </div>
+
+        <div class="metric-card carry-card">
+          <span class="metric-label">CARRYING</span>
+          <span id="hud-carrying" class="metric-value carry-empty">NONE</span>
+        </div>
+
+        <div id="hud-cap-card" class="metric-card cap-card hidden">
+          <span class="metric-label">SUPPLY CAP</span>
+          <div class="cap-pills">
+            <span id="cap-o2" class="cap-pill o2">O₂ 5</span>
+            <span id="cap-kit" class="cap-pill kit">KIT 5</span>
+            <span id="cap-iv" class="cap-pill iv">IV 5</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-level-toggle" class="btn-hud" type="button" title="Switch Level">LVL 1 / 2</button>
+        <button id="btn-mute" class="btn-hud" type="button" title="Toggle Audio">SFX: ON</button>
+        <button id="btn-pause" class="btn-hud" type="button" title="Pause (P)">PAUSE</button>
+        <button id="btn-restart" class="btn-hud btn-danger" type="button" title="Restart Shift (R)">RESTART</button>
+      </div>
+    </header>
+
+    <div id="status-strip" class="status-strip">
+      <div id="guided-banner" class="guided-banner">
+        <span class="pulse-dot"></span>
+        <span id="guided-text">GUIDED RULE: Prioritize RED (Critical) patients first — collide to escort to an open Bay.</span>
+      </div>
+      <div id="env-alerts" class="env-alerts hidden" aria-live="polite"></div>
+    </div>
+
+    <main class="stage-wrap">
+      <canvas id="er-canvas" width="960" height="560" aria-label="Emergency Room 2D Simulation Canvas"></canvas>
+
+      <div id="overlay-briefing" class="modal-overlay">
+        <div class="modal-card">
+          <div class="modal-header">
+            <span class="core-badge">SIMULATION G0292 CORE</span>
+            <span class="diff-tag">DIFFICULTY: HARD</span>
+          </div>
+          <h2>EMERGENCY ROOM TRIAGE</h2>
+          <p class="modal-sub">Accurately prioritize patients and allocate available resources before vitals flatline.</p>
+
+          <div class="spec-grid">
+            <div class="spec-box">
+              <h3>CORE LOOP</h3>
+              <ul>
+                <li><strong class="tag-red">CRITICAL</strong> &gt; <strong class="tag-amber">URGENT</strong> &gt; <strong class="tag-green">STABLE</strong></li>
+                <li>Collide with a waiting patient to <strong>escort</strong> them into an empty <strong>Treatment Bay</strong>.</li>
+                <li>Collide with a matching <strong>Supply Station</strong> (<code>O₂</code>, <code>KIT</code>, <code>IV</code>), then collide with the Bay to treat.</li>
+              </ul>
+            </div>
+            <div class="spec-box">
+              <h3>LEVELS &amp; CONTROLS</h3>
+              <ul>
+                <li><strong>Level 1:</strong> Guided starter ward — learn priority rules &amp; resource matching.</li>
+                <li><strong>Level 2:</strong> Environmental switches (Power, Bio-Vent, Shutter) + <strong>Strict Resource Cap</strong>.</li>
+                <li><strong>Controls:</strong> <code>WASD</code>/Arrows, Tap/Drag floor, or Mobile Stick &bull; <code>Q</code> Drop &bull; <code>R</code> Restart</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-start-l1" class="btn-primary" type="button">START LEVEL 1 · GUIDED WARD</button>
+            <button id="btn-start-l2" class="btn-secondary" type="button">PLAY LEVEL 2 · CRISIS PROTOCOL</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-pause" class="modal-overlay hidden">
+        <div class="modal-card modal-compact">
+          <h2>SHIFT PAUSED</h2>
+          <p class="modal-sub">Emergency room simulation suspended.</p>
+          <div class="modal-actions">
+            <button id="btn-resume" class="btn-primary" type="button">RESUME SHIFT</button>
+            <button id="btn-pause-restart" class="btn-secondary" type="button">RESTART LEVEL</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-result" class="modal-overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <span id="result-badge" class="core-badge">SHIFT COMPLETE</span>
+            <span id="result-grade" class="grade-pill">GRADE S</span>
+          </div>
+          <h2 id="result-title">WARD STABILIZED</h2>
+          <p id="result-reason" class="modal-sub">All triage targets met with clinical precision.</p>
+
+          <div class="debrief-grid">
+            <div class="debrief-item">
+              <span>PATIENTS SAVED</span>
+              <strong id="res-saved">0 / 8</strong>
+            </div>
+            <div class="debrief-item">
+              <span>FATALITIES</span>
+              <strong id="res-fatalities">0</strong>
+            </div>
+            <div class="debrief-item">
+              <span>TRIAGE ACCURACY</span>
+              <strong id="res-accuracy">100%</strong>
+            </div>
+            <div class="debrief-item">
+              <span>FINAL SCORE</span>
+              <strong id="res-score" class="accent-cyan">0</strong>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-next-level" class="btn-primary" type="button">ADVANCE TO LEVEL 2</button>
+            <button id="btn-retry-level" class="btn-secondary" type="button">RETRY LEVEL</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer id="touch-controls" class="touch-controls" aria-label="Mobile Touch Controls">
+      <div id="touch-stick-base" class="touch-stick-base" aria-label="Movement Stick">
+        <div id="touch-stick-knob" class="touch-stick-knob"></div>
+      </div>
+      <div class="touch-hint">DRAG STICK OR TAP/DRAG FLOOR TO MOVE &amp; COLLIDE</div>
+      <div class="touch-right">
+        <button id="btn-touch-drop" class="btn-touch-drop" type="button" disabled>DROP ITEM</button>
+      </div>
+    </footer>
+  </div>
+
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/collision.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/hud.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
